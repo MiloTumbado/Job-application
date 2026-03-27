@@ -1,0 +1,4 @@
+- Keep frontend and backend in TypeScript.
+- Preserve API contract used by the React dashboard.
+- Run build and server tests before finalizing changes.
+- Keep Prisma schema and API status enums aligned.
