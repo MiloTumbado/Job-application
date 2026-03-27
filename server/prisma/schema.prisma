@@ -33,6 +33,8 @@ model Application {
   status     ApplicationStatus @default(APPLIED)
   platform   String?
   appliedAt  DateTime
+  followUpAt DateTime?
+  firstContactAt DateTime?
   notes      String?
   link       String?
   createdAt  DateTime          @default(now())
@@ -41,4 +43,5 @@ model Application {
 
   @@index([userId, status])
   @@index([userId, appliedAt])
+  @@index([userId, followUpAt])
 }

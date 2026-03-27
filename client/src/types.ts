@@ -13,6 +13,8 @@ export type Application = {
   status: Status;
   platform?: string | null;
   appliedAt: string;
+  followUpAt?: string | null;
+  firstContactAt?: string | null;
   notes?: string | null;
   link?: string | null;
 };
@@ -22,5 +24,8 @@ export type DashboardStats = {
   inProgress: number;
   interviews: number;
   offers: number;
+  responseRate: number;
+  avgResponseDays: number | null;
   monthly: Array<{ month: string; count: number }>;
+  platformResponses: Array<{ platform: string; count: number }>;
 };

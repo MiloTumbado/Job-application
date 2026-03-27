@@ -74,7 +74,7 @@ select {
   cursor: pointer;
 }
 
-.header-actions .secondary {
+.secondary {
   background: white;
   color: var(--ink);
   border: 1px solid var(--border);
@@ -123,7 +123,7 @@ select {
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.8rem;
 }
 
@@ -161,6 +161,18 @@ select {
   height: 260px;
 }
 
+.charts-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.chart-wrap h3 {
+  margin: 0 0 0.4rem;
+  color: #425160;
+  font-size: 1rem;
+}
+
 .tabs {
   display: flex;
   gap: 0.5rem;
@@ -183,7 +195,7 @@ select {
 .table-head,
 .table-row {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 0.8fr 1.8fr;
+  grid-template-columns: 1.8fr 1fr 1fr 0.8fr 1fr 0.8fr 1.6fr 1fr;
   gap: 1rem;
   align-items: center;
 }
@@ -202,6 +214,44 @@ select {
 .table-row p {
   margin: 0.1rem 0 0;
   color: var(--muted);
+}
+
+.job-link {
+  color: #0b7285;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.job-link:hover {
+  text-decoration: underline;
+}
+
+.overdue {
+  margin-left: 0.5rem;
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0.1rem 0.45rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: #fde3e3;
+  color: #8a2222;
+}
+
+.actions-cell {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.small {
+  padding: 0.3rem 0.6rem;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+}
+
+.danger {
+  background: #ba3434;
+  color: white;
 }
 
 .pill {
@@ -265,6 +315,10 @@ select {
 @media (max-width: 900px) {
   .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .charts-grid {
+    grid-template-columns: 1fr;
   }
 
   .grid-form {

@@ -11,6 +11,8 @@ const createSchema = z.object({
   status: z.nativeEnum(ApplicationStatus).default(ApplicationStatus.APPLIED),
   platform: z.string().optional().nullable(),
   appliedAt: z.string(),
+  followUpAt: z.string().optional().nullable(),
+  firstContactAt: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
   link: z.string().url().optional().nullable()
 });
@@ -53,8 +55,15 @@ router.post("/", async (req, res) => {
 
   const app = await prisma.application.create({
     data: {
-      ...parsed.data,
+      company: parsed.data.company,
+      role: parsed.data.role,
+      status: parsed.data.status,
+      platform: parsed.data.platform,
       appliedAt: new Date(parsed.data.appliedAt),
+      followUpAt: parsed.data.followUpAt ? new Date(parsed.data.followUpAt) : null,
+      firstContactAt: parsed.data.firstContactAt ? new Date(parsed.data.firstContactAt) : null,
+      notes: parsed.data.notes,
+      link: parsed.data.link,
       userId
     }
   });
@@ -81,8 +90,19 @@ router.patch("/:id", async (req, res) => {
   const updated = await prisma.application.update({
     where: { id: req.params.id },
     data: {
-      ...parsed.data,
-      ...(parsed.data.appliedAt ? { appliedAt: new Date(parsed.data.appliedAt) } : {})
+      ...(parsed.data.company !== undefined ? { company: parsed.data.company } : {}),
+      ...(parsed.data.role !== undefined ? { role: parsed.data.role } : {}),
+      ...(parsed.data.status !== undefined ? { status: parsed.data.status } : {}),
+      ...(parsed.data.platform !== undefined ? { platform: parsed.data.platform } : {}),
+      ...(parsed.data.appliedAt !== undefined ? { appliedAt: new Date(parsed.data.appliedAt) } : {}),
+      ...(parsed.data.followUpAt !== undefined
+        ? { followUpAt: parsed.data.followUpAt ? new Date(parsed.data.followUpAt) : null }
+        : {}),
+      ...(parsed.data.firstContactAt !== undefined
+        ? { firstContactAt: parsed.data.firstContactAt ? new Date(parsed.data.firstContactAt) : null }
+        : {}),
+      ...(parsed.data.notes !== undefined ? { notes: parsed.data.notes } : {}),
+      ...(parsed.data.link !== undefined ? { link: parsed.data.link } : {})
     }
   });
 
