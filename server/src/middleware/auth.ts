@@ -1,14 +1,26 @@
 import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
-export function requireAuth(req: Request, res: Response, next: NextFunction) {
+function extractToken(req: Request) {
   const header = req.headers.authorization;
+  if (header?.startsWith("Bearer ")) {
+    return header.replace("Bearer ", "");
+  }
 
-  if (!header?.startsWith("Bearer ")) {
+  const cookieToken = req.cookies?.auth_token;
+  if (typeof cookieToken === "string" && cookieToken.length > 0) {
+    return cookieToken;
+  }
+
+  return null;
+}
+
+export function requireAuth(req: Request, res: Response, next: NextFunction) {
+  const token = extractToken(req);
+  if (!token) {
     return res.status(401).json({ message: "Missing auth token" });
   }
 
-  const token = header.replace("Bearer ", "");
   const secret = process.env.JWT_SECRET;
 
   if (!secret) {

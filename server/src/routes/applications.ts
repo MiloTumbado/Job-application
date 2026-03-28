@@ -5,6 +5,16 @@ import { prisma } from "../lib/prisma.js";
 
 const router = Router();
 
+const statusValues = Object.values(ApplicationStatus);
+
+const vacancyLinkSchema = z
+  .string()
+  .url()
+  .refine((value) => {
+    const lower = value.toLowerCase();
+    return lower.startsWith("http://") || lower.startsWith("https://");
+  }, "Link must start with http:// or https://");
+
 const createSchema = z.object({
   company: z.string().min(1),
   role: z.string().min(1),
@@ -14,7 +24,7 @@ const createSchema = z.object({
   followUpAt: z.string().optional().nullable(),
   firstContactAt: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
-  link: z.string().url().optional().nullable()
+  link: vacancyLinkSchema.optional().nullable()
 });
 
 const updateSchema = createSchema.partial();
@@ -26,13 +36,18 @@ router.get("/", async (req, res) => {
   }
 
   const statusQuery = req.query.status as string | undefined;
+  const statusFilter = statusQuery && statusQuery !== "ALL" ? statusQuery : undefined;
+
+  if (statusFilter && !statusValues.includes(statusFilter as ApplicationStatus)) {
+    return res.status(400).json({ message: "Invalid status filter" });
+  }
 
   const applications = await prisma.application.findMany({
     where: {
       userId,
-      ...(statusQuery && statusQuery !== "ALL"
+      ...(statusFilter
         ? {
-            status: statusQuery as ApplicationStatus
+            status: statusFilter as ApplicationStatus
           }
         : {})
     },

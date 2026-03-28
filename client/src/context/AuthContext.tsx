@@ -1,57 +1,75 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "../lib/api";
 import type { User } from "../types";
 
 type AuthContextValue = {
   user: User | null;
-  token: string | null;
+  authReady: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem("token"));
-  const [user, setUser] = useState<User | null>(() => {
-    const raw = localStorage.getItem("user");
-    return raw ? (JSON.parse(raw) as User) : null;
-  });
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+
+    void api
+      .get<{ user: User }>("/auth/me")
+      .then((response) => {
+        if (mounted) {
+          setUser(response.data.user);
+        }
+      })
+      .catch(() => {
+        if (mounted) {
+          setUser(null);
+        }
+      })
+      .finally(() => {
+        if (mounted) {
+          setAuthReady(true);
+        }
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   async function login(email: string, password: string) {
-    const { data } = await api.post<{ token: string; user: User }>("/auth/login", { email, password });
-    setToken(data.token);
+    const { data } = await api.post<{ user: User }>("/auth/login", { email, password });
     setUser(data.user);
-    localStorage.setItem("token", data.token);
-    localStorage.setItem("user", JSON.stringify(data.user));
   }
 
   async function register(name: string, email: string, password: string) {
-    const { data } = await api.post<{ token: string; user: User }>("/auth/register", { name, email, password });
-    setToken(data.token);
+    const { data } = await api.post<{ user: User }>("/auth/register", { name, email, password });
     setUser(data.user);
-    localStorage.setItem("token", data.token);
-    localStorage.setItem("user", JSON.stringify(data.user));
   }
 
-  function logout() {
-    setToken(null);
-    setUser(null);
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+  async function logout() {
+    try {
+      await api.post("/auth/logout");
+    } finally {
+      setUser(null);
+    }
   }
 
   const value = useMemo(
     () => ({
       user,
-      token,
+      authReady,
       login,
       register,
       logout
     }),
-    [user, token]
+    [user, authReady]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

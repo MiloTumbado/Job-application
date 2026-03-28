@@ -1,3 +1,4 @@
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import dotenv from "dotenv";
 import express from "express";
@@ -10,16 +11,41 @@ import { requireAuth } from "./middleware/auth.js";
 
 dotenv.config();
 
+function getAllowedOrigins() {
+  const configuredOrigins = process.env.CLIENT_ORIGIN
+    ?.split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  if (configuredOrigins && configuredOrigins.length > 0) {
+    return configuredOrigins;
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("CLIENT_ORIGIN must be configured in production");
+  }
+
+  return ["http://localhost:5173"];
+}
+
 export function createApp() {
   const app = express();
+  const allowedOrigins = getAllowedOrigins();
 
   app.use(
     cors({
-      origin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173"
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        return callback(new Error("CORS origin not allowed"));
+      },
+      credentials: true
     })
   );
   app.use(helmet());
-  app.use(morgan("dev"));
+  app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
+  app.use(cookieParser());
   app.use(express.json());
 
   app.get("/api/health", (_req, res) => {

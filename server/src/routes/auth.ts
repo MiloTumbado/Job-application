@@ -1,7 +1,10 @@
+import type { Response } from "express";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
+import rateLimit from "express-rate-limit";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
+import { requireAuth } from "../middleware/auth.js";
 import { prisma } from "../lib/prisma.js";
 
 const router = Router();
@@ -17,6 +20,24 @@ const loginSchema = z.object({
   password: z.string().min(8)
 });
 
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    message: "Too many requests, try again later"
+  }
+});
+
+const authCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "strict" as const,
+  path: "/",
+  maxAge: 7 * 24 * 60 * 60 * 1000
+};
+
 function signToken(userId: string) {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
@@ -25,7 +46,21 @@ function signToken(userId: string) {
   return jwt.sign({ userId }, secret, { expiresIn: "7d" });
 }
 
-router.post("/register", async (req, res) => {
+function setAuthCookie(res: Response, userId: string) {
+  const token = signToken(userId);
+  res.cookie("auth_token", token, authCookieOptions);
+}
+
+function clearAuthCookie(res: Response) {
+  res.clearCookie("auth_token", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/"
+  });
+}
+
+router.post("/register", authLimiter, async (req, res) => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ message: "Invalid payload", errors: parsed.error.flatten() });
@@ -35,7 +70,7 @@ router.post("/register", async (req, res) => {
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
-    return res.status(409).json({ message: "Email already exists" });
+    return res.status(401).json({ message: "Invalid credentials" });
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
@@ -44,11 +79,11 @@ router.post("/register", async (req, res) => {
     select: { id: true, name: true, email: true }
   });
 
-  const token = signToken(user.id);
-  return res.status(201).json({ token, user });
+  setAuthCookie(res, user.id);
+  return res.status(201).json({ user });
 });
 
-router.post("/login", async (req, res) => {
+router.post("/login", authLimiter, async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ message: "Invalid payload", errors: parsed.error.flatten() });
@@ -66,15 +101,41 @@ router.post("/login", async (req, res) => {
     return res.status(401).json({ message: "Invalid credentials" });
   }
 
-  const token = signToken(user.id);
+  setAuthCookie(res, user.id);
   return res.json({
-    token,
     user: {
       id: user.id,
       email: user.email,
       name: user.name
     }
   });
+});
+
+router.post("/logout", (_req, res) => {
+  clearAuthCookie(res);
+  return res.status(204).send();
+});
+
+router.get("/me", requireAuth, async (req, res) => {
+  const userId = req.user?.userId;
+  if (!userId) {
+    return res.status(401).json({ message: "Invalid credentials" });
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      name: true
+    }
+  });
+
+  if (!user) {
+    return res.status(401).json({ message: "Invalid credentials" });
+  }
+
+  return res.json({ user });
 });
 
 export default router;

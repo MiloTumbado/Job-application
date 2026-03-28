@@ -60,6 +60,22 @@ function csvEscape(value: unknown) {
   return `"${escaped}"`;
 }
 
+function toSafeHttpUrl(value?: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function DashboardPage() {
   const { user, logout } = useAuth();
   const [apps, setApps] = useState<Application[]>([]);
@@ -264,41 +280,45 @@ export function DashboardPage() {
           <span>Notes</span>
           <span>Actions</span>
         </div>
-        {sortedApps.map((app) => (
-          <article key={app.id} className="row table-row">
-            <div>
-              <strong>{app.company}</strong>
-              <p>{app.role}</p>
-            </div>
-            <div><span className={statusPillClass[app.status]}>{app.status.toLowerCase()}</span></div>
-            <div>{app.platform || "-"}</div>
-            <div>{format(new Date(app.appliedAt), "MMM dd")}</div>
-            <div>
-              {app.followUpAt ? (
-                <>
-                  <span>{format(new Date(app.followUpAt), "MMM dd")}</span>
-                  {isFollowUpOverdue(app) ? <span className="overdue">Overdue</span> : null}
-                </>
-              ) : (
-                "-"
-              )}
-            </div>
-            <div>
-              {app.link ? (
-                <a href={app.link} target="_blank" rel="noreferrer" className="job-link">
-                  Open
-                </a>
-              ) : (
-                "-"
-              )}
-            </div>
-            <div>{app.notes || "-"}</div>
-            <div className="actions-cell">
-              <button className="small secondary" onClick={() => handleEdit(app)}>Edit</button>
-              <button className="small danger" onClick={() => handleDelete(app.id)}>Delete</button>
-            </div>
-          </article>
-        ))}
+        {sortedApps.map((app) => {
+          const safeUrl = toSafeHttpUrl(app.link);
+
+          return (
+            <article key={app.id} className="row table-row">
+              <div>
+                <strong>{app.company}</strong>
+                <p>{app.role}</p>
+              </div>
+              <div><span className={statusPillClass[app.status]}>{app.status.toLowerCase()}</span></div>
+              <div>{app.platform || "-"}</div>
+              <div>{format(new Date(app.appliedAt), "MMM dd")}</div>
+              <div>
+                {app.followUpAt ? (
+                  <>
+                    <span>{format(new Date(app.followUpAt), "MMM dd")}</span>
+                    {isFollowUpOverdue(app) ? <span className="overdue">Overdue</span> : null}
+                  </>
+                ) : (
+                  "-"
+                )}
+              </div>
+              <div>
+                {safeUrl ? (
+                  <a href={safeUrl} target="_blank" rel="noreferrer" className="job-link">
+                    Open
+                  </a>
+                ) : (
+                  "-"
+                )}
+              </div>
+              <div>{app.notes || "-"}</div>
+              <div className="actions-cell">
+                <button className="small secondary" onClick={() => handleEdit(app)}>Edit</button>
+                <button className="small danger" onClick={() => handleDelete(app.id)}>Delete</button>
+              </div>
+            </article>
+          );
+        })}
       </section>
     </main>
   );
