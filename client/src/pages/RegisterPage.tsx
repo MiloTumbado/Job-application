@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { AxiosError } from "axios";
 import { useAuth } from "../context/AuthContext";
 
 export function RegisterPage() {
@@ -16,8 +17,20 @@ export function RegisterPage() {
     try {
       await register(name, email, password);
       navigate("/");
-    } catch {
-      setError("No se pudo crear la cuenta");
+    } catch (error) {
+      if (error instanceof AxiosError) {
+        if (error.response?.status === 401) {
+          setError("La cuenta ya existe o los datos no son válidos. Intenta iniciar sesión.");
+          return;
+        }
+
+        if (error.response?.status === 429) {
+          setError("Demasiados intentos. Espera 15 minutos e inténtalo otra vez.");
+          return;
+        }
+      }
+
+      setError("No se pudo crear la cuenta. Revisa tu conexión e inténtalo de nuevo.");
     }
   }
 

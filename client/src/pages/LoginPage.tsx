@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { AxiosError } from "axios";
 import { useAuth } from "../context/AuthContext";
 
 export function LoginPage() {
@@ -15,7 +16,14 @@ export function LoginPage() {
     try {
       await login(email, password);
       navigate("/");
-    } catch {
+    } catch (error) {
+      if (error instanceof AxiosError) {
+        if (error.response?.status === 429) {
+          setError("Demasiados intentos. Espera 15 minutos e inténtalo otra vez.");
+          return;
+        }
+      }
+
       setError("Credenciales inválidas");
     }
   }
