@@ -32,10 +32,18 @@ export function createApp() {
   const app = express();
   const allowedOrigins = getAllowedOrigins();
 
+  const isAllowedDevOrigin = (origin: string) => {
+    if (process.env.NODE_ENV === "production") {
+      return false;
+    }
+
+    return /^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
+  };
+
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || allowedOrigins.includes(origin)) {
+        if (!origin || allowedOrigins.includes(origin) || isAllowedDevOrigin(origin)) {
           return callback(null, true);
         }
         return callback(new Error("CORS origin not allowed"));

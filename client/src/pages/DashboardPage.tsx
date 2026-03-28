@@ -35,6 +35,7 @@ const initialForm = {
 };
 
 const pieColors = ["#0b7285", "#2f6b2f", "#1f67ad", "#916018", "#9c36b5", "#f08c00", "#495057"];
+type ThemeMode = "light" | "dark";
 
 function toInputDate(value?: string | null) {
   if (!value) {
@@ -81,9 +82,15 @@ export function DashboardPage() {
   const [apps, setApps] = useState<Application[]>([]);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [statusFilter, setStatusFilter] = useState<Status | "ALL">("ALL");
-  const [showForm, setShowForm] = useState(false);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState(initialForm);
+  const [createForm, setCreateForm] = useState(initialForm);
+  const [editForm, setEditForm] = useState(initialForm);
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    const saved = localStorage.getItem("theme_mode");
+    return saved === "dark" ? "dark" : "light";
+  });
 
   async function loadData() {
     const [appsRes, statsRes] = await Promise.all([
@@ -98,25 +105,48 @@ export function DashboardPage() {
     void loadData();
   }, [statusFilter]);
 
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("theme_mode", theme);
+  }, [theme]);
+
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
     const payload = {
-      ...form,
-      followUpAt: form.followUpAt || null,
-      firstContactAt: form.firstContactAt || null,
-      link: form.link || null,
-      notes: form.notes || null,
-      platform: form.platform || null
+      ...createForm,
+      followUpAt: createForm.followUpAt || null,
+      firstContactAt: createForm.firstContactAt || null,
+      link: createForm.link || null,
+      notes: createForm.notes || null,
+      platform: createForm.platform || null
     };
 
-    if (editingId) {
-      await api.patch(`/applications/${editingId}`, payload);
-    } else {
-      await api.post("/applications", payload);
+    await api.post("/applications", payload);
+
+    setCreateForm(initialForm);
+    setShowCreateForm(false);
+    await loadData();
+  }
+
+  async function handleUpdate(event: FormEvent) {
+    event.preventDefault();
+    if (!editingId) {
+      return;
     }
 
-    setForm(initialForm);
-    setShowForm(false);
+    const payload = {
+      ...editForm,
+      followUpAt: editForm.followUpAt || null,
+      firstContactAt: editForm.firstContactAt || null,
+      link: editForm.link || null,
+      notes: editForm.notes || null,
+      platform: editForm.platform || null
+    };
+
+    await api.patch(`/applications/${editingId}`, payload);
+
+    setEditForm(initialForm);
+    setShowEditModal(false);
     setEditingId(null);
     await loadData();
   }
@@ -132,7 +162,7 @@ export function DashboardPage() {
 
   function handleEdit(app: Application) {
     setEditingId(app.id);
-    setForm({
+    setEditForm({
       company: app.company,
       role: app.role,
       platform: app.platform ?? "",
@@ -143,7 +173,17 @@ export function DashboardPage() {
       notes: app.notes ?? "",
       link: app.link ?? ""
     });
-    setShowForm(true);
+    setShowEditModal(true);
+  }
+
+  function closeEditModal() {
+    setShowEditModal(false);
+    setEditingId(null);
+    setEditForm(initialForm);
+  }
+
+  function toggleTheme() {
+    setTheme((previous) => (previous === "dark" ? "light" : "dark"));
   }
 
   async function exportCsv() {
@@ -191,31 +231,32 @@ export function DashboardPage() {
         </div>
         <div className="header-actions">
           <button className="secondary" onClick={logout}>Cerrar sesión</button>
+          <button className="secondary" onClick={toggleTheme}>{theme === "dark" ? "Light mode" : "Dark mode"}</button>
           <button className="secondary" onClick={exportCsv}>Export CSV</button>
-          <button onClick={() => setShowForm((v) => !v)}>{showForm ? "Cerrar" : "+ Add application"}</button>
+          <button onClick={() => setShowCreateForm((v) => !v)}>{showCreateForm ? "Cerrar" : "+ Add application"}</button>
         </div>
       </header>
 
-      {showForm ? (
+      {showCreateForm ? (
         <section className="panel form-panel">
-          <h2>{editingId ? "Editar aplicación" : "Nueva aplicación"}</h2>
+          <h2>Nueva aplicación</h2>
           <form onSubmit={handleCreate} className="grid-form">
-            <input placeholder="Company" value={form.company} onChange={(e) => setForm((f) => ({ ...f, company: e.target.value }))} required />
-            <input placeholder="Role" value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))} required />
-            <input placeholder="Platform" value={form.platform} onChange={(e) => setForm((f) => ({ ...f, platform: e.target.value }))} />
-            <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value as Status }))}>
+            <input placeholder="Company" value={createForm.company} onChange={(e) => setCreateForm((f) => ({ ...f, company: e.target.value }))} required />
+            <input placeholder="Role" value={createForm.role} onChange={(e) => setCreateForm((f) => ({ ...f, role: e.target.value }))} required />
+            <input placeholder="Platform" value={createForm.platform} onChange={(e) => setCreateForm((f) => ({ ...f, platform: e.target.value }))} />
+            <select value={createForm.status} onChange={(e) => setCreateForm((f) => ({ ...f, status: e.target.value as Status }))}>
               <option value="APPLIED">Applied</option>
               <option value="INTERVIEW">Interview</option>
               <option value="OFFER">Offer</option>
               <option value="REJECTED">Rejected</option>
               <option value="WITHDRAWN">Withdrawn</option>
             </select>
-            <input type="date" value={form.appliedAt} onChange={(e) => setForm((f) => ({ ...f, appliedAt: e.target.value }))} required />
-            <input type="date" value={form.followUpAt} onChange={(e) => setForm((f) => ({ ...f, followUpAt: e.target.value }))} />
-            <input type="date" value={form.firstContactAt} onChange={(e) => setForm((f) => ({ ...f, firstContactAt: e.target.value }))} />
-            <input placeholder="Link" value={form.link} onChange={(e) => setForm((f) => ({ ...f, link: e.target.value }))} />
-            <textarea placeholder="Notes" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
-            <button type="submit">{editingId ? "Guardar cambios" : "Guardar"}</button>
+            <input type="date" value={createForm.appliedAt} onChange={(e) => setCreateForm((f) => ({ ...f, appliedAt: e.target.value }))} required />
+            <input type="date" value={createForm.followUpAt} onChange={(e) => setCreateForm((f) => ({ ...f, followUpAt: e.target.value }))} />
+            <input type="date" value={createForm.firstContactAt} onChange={(e) => setCreateForm((f) => ({ ...f, firstContactAt: e.target.value }))} />
+            <input placeholder="Link" value={createForm.link} onChange={(e) => setCreateForm((f) => ({ ...f, link: e.target.value }))} />
+            <textarea placeholder="Notes" value={createForm.notes} onChange={(e) => setCreateForm((f) => ({ ...f, notes: e.target.value }))} />
+            <button type="submit">Guardar</button>
           </form>
         </section>
       ) : null}
@@ -246,15 +287,15 @@ export function DashboardPage() {
           </div>
           <div className="chart-wrap">
             <h3>Responses by platform</h3>
-            <ResponsiveContainer width="100%" height={260}>
-              <PieChart>
-                <Pie data={stats?.platformResponses ?? []} dataKey="count" nameKey="platform" outerRadius={95} label>
+            <ResponsiveContainer width="100%" height={300}>
+              <PieChart margin={{ top: 8, right: 24, left: 24, bottom: 24 }}>
+                <Pie data={stats?.platformResponses ?? []} dataKey="count" nameKey="platform" outerRadius={82} labelLine={false}>
                   {(stats?.platformResponses ?? []).map((entry, index) => (
                     <Cell key={entry.platform} fill={pieColors[index % pieColors.length]} />
                   ))}
                 </Pie>
                 <Tooltip />
-                <Legend />
+                <Legend verticalAlign="bottom" />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -320,6 +361,35 @@ export function DashboardPage() {
           );
         })}
       </section>
+
+      {showEditModal ? (
+        <div className="modal-backdrop" onClick={closeEditModal}>
+          <section className="modal-card" onClick={(event) => event.stopPropagation()}>
+            <header className="modal-header">
+              <h3>Edit application</h3>
+              <button className="secondary small" onClick={closeEditModal}>Close</button>
+            </header>
+            <form onSubmit={handleUpdate} className="grid-form">
+              <input placeholder="Company" value={editForm.company} onChange={(e) => setEditForm((f) => ({ ...f, company: e.target.value }))} required />
+              <input placeholder="Role" value={editForm.role} onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))} required />
+              <input placeholder="Platform" value={editForm.platform} onChange={(e) => setEditForm((f) => ({ ...f, platform: e.target.value }))} />
+              <select value={editForm.status} onChange={(e) => setEditForm((f) => ({ ...f, status: e.target.value as Status }))}>
+                <option value="APPLIED">Applied</option>
+                <option value="INTERVIEW">Interview</option>
+                <option value="OFFER">Offer</option>
+                <option value="REJECTED">Rejected</option>
+                <option value="WITHDRAWN">Withdrawn</option>
+              </select>
+              <input type="date" value={editForm.appliedAt} onChange={(e) => setEditForm((f) => ({ ...f, appliedAt: e.target.value }))} required />
+              <input type="date" value={editForm.followUpAt} onChange={(e) => setEditForm((f) => ({ ...f, followUpAt: e.target.value }))} />
+              <input type="date" value={editForm.firstContactAt} onChange={(e) => setEditForm((f) => ({ ...f, firstContactAt: e.target.value }))} />
+              <input placeholder="Link" value={editForm.link} onChange={(e) => setEditForm((f) => ({ ...f, link: e.target.value }))} />
+              <textarea placeholder="Notes" value={editForm.notes} onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))} />
+              <button type="submit">Save changes</button>
+            </form>
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }
